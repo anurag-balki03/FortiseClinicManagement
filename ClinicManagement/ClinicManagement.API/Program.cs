@@ -1,44 +1,85 @@
-
+using System.Text;
 using ClinicManagement.Api.Data;
 using ClinicManagement.Api.Entities;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Register MVC controllers
+// Controllers and Swagger
 builder.Services.AddControllers();
-
-// 2. Register Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 3. Read SQL Server connection string
+// Database
 var connectionString =
     builder.Configuration.GetConnectionString("DefaultConnection");
 
-// 4. Validate connection string
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException(
-        "Database connection string is missing. " +
-        "Please configure ConnectionStrings:DefaultConnection in appsettings.json."
+        "ConnectionStrings:DefaultConnection is missing."
     );
 }
 
-// 5. Register Entity Framework Core and SQL Server
 builder.Services.AddDbContext<ClinicDbContext>(options =>
+    options.UseSqlServer(connectionString)
+);
+
+// Password hashing
+builder.Services.AddScoped<
+    IPasswordHasher<User>,
+    PasswordHasher<User>
+>();
+
+// JWT configuration
+var jwtKey = builder.Configuration["Jwt:Key"];
+
+if (string.IsNullOrWhiteSpace(jwtKey))
 {
-    options.UseSqlServer(connectionString);
-});
+    throw new InvalidOperationException(
+        "JWT signing key is missing. Configure Jwt:Key using User Secrets."
+    );
+}
 
-// 6. Register password hashing service
-builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+var signingKeyBytes = Convert.FromBase64String(jwtKey);
 
-// 7. Build application
+if (signingKeyBytes.Length < 32)
+{
+    throw new InvalidOperationException(
+        "JWT signing key must contain at least 32 bytes."
+    );
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = builder.Configuration["Jwt:Issuer"],
+
+                ValidateAudience = true,
+                ValidAudience = builder.Configuration["Jwt:Audience"],
+
+                ValidateLifetime = true,
+
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey =
+                    new SymmetricSecurityKey(signingKeyBytes),
+
+                ClockSkew = TimeSpan.Zero
+            };
+    });
+
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
-// 8. Configure HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -47,10 +88,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Order matters
+app.UseAuthentication();
 app.UseAuthorization();
 
-// 9. Map API controllers
 app.MapControllers();
 
-// 10. Run application
 app.Run();
