@@ -1,3 +1,4 @@
+
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -5,16 +6,21 @@ namespace ClinicManagement.MVC.Pages
 {
     public class IndexModel : PageModel
     {
-        private readonly ILogger<IndexModel> _logger;
-
-        public IndexModel(ILogger<IndexModel> logger)
+        public IActionResult OnGet()
         {
-            _logger = logger;
-        }
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.IsInRole("Admin"))
+                    return RedirectToPage("/Admin/Index");
 
-        public void OnGet()
-        {
+                if (User.IsInRole("Doctor"))
+                    return RedirectToPage("/Doctor/Index");
 
+                if (User.IsInRole("Receptionist"))
+                    return RedirectToPage("/Receptionist/Index");
+            }
+
+            return RedirectToPage("/Account/Login");
         }
     }
 }

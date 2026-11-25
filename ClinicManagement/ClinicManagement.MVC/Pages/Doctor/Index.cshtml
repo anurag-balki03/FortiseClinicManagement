@@ -1,0 +1,10 @@
+﻿@page
+@model ClinicManagement.MVC.Pages.Doctor.IndexModel
+
+<h2>Doctor Dashboard</h2>
+<p>Welcome, @User.FindFirst("FullName")?.Value</p>
+<p>You are logged in as Doctor.</p>
+
+<form method="post" asp-page="/Account/Logout">
+    <button type="submit">Logout</button>
+</form>

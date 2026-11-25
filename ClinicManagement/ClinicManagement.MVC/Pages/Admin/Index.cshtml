@@ -1,0 +1,10 @@
+﻿@page
+@model ClinicManagement.MVC.Pages.Admin.IndexModel
+
+<h2>Admin Dashboard</h2>
+<p>Welcome, @User.FindFirst("FullName")?.Value</p>
+<p>You are logged in as Admin.</p>
+
+<form method="post" asp-page="/Account/Logout">
+    <button type="submit">Logout</button>
+</form>

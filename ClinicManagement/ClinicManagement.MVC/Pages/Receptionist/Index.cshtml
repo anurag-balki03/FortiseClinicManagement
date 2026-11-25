@@ -1,0 +1,10 @@
+﻿@page
+@model ClinicManagement.MVC.Pages.Receptionist.IndexModel
+
+<h2>Receptionist Dashboard</h2>
+<p>Welcome, @User.FindFirst("FullName")?.Value</p>
+<p>You are logged in as Receptionist.</p>
+
+<form method="post" asp-page="/Account/Logout">
+    <button type="submit">Logout</button>
+</form>
