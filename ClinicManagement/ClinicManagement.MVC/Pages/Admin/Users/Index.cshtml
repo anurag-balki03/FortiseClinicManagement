@@ -1,0 +1,223 @@
+﻿@page
+@model ClinicManagement.MVC.Pages.Admin.Users.IndexModel
+
+@{
+    ViewData["Title"] = "Staff Management";
+}
+
+<style>
+    .stat-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 22px;
+        height: 100%;
+    }
+
+    .stat-label {
+        color: #64748b;
+        font-size: 14px;
+    }
+
+    .stat-number {
+        font-size: 30px;
+        font-weight: bold;
+        color: #1e293b;
+    }
+
+    .users-container {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 24px;
+        margin-top: 25px;
+    }
+
+    .table th {
+        background-color: #f1f5f9;
+        color: #334155;
+    }
+
+    .table td {
+        vertical-align: middle;
+    }
+</style>
+
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-4">
+
+        <div>
+            <h2>Staff Management</h2>
+            <p class="text-muted">
+                View and manage clinic staff accounts.
+            </p>
+        </div>
+
+        <a asp-page="/Admin/Users/Create"
+           class="btn btn-primary">
+            + Add User
+        </a>
+
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="alert alert-success">
+            @Model.SuccessMessage
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">
+            @Model.ErrorMessage
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+
+            <div class="col-md-3 col-6">
+                <div class="stat-card">
+                    <div class="stat-label">Total Users</div>
+                    <div class="stat-number">
+                        @Model.TotalUsers
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="stat-card">
+                    <div class="stat-label">Active Users</div>
+                    <div class="stat-number text-success">
+                        @Model.ActiveUsers
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="stat-card">
+                    <div class="stat-label">Doctors</div>
+                    <div class="stat-number">
+                        @Model.TotalDoctors
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="stat-card">
+                    <div class="stat-label">Receptionists</div>
+                    <div class="stat-number">
+                        @Model.TotalReceptionists
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="users-container">
+
+            <h5 class="mb-3">All Users</h5>
+
+            @if (Model.Users.Count == 0)
+            {
+                <div class="alert alert-info">
+                    No users found.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Full Name</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Created Date</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var user in Model.Users)
+                            {
+                                <tr>
+                                    <td>@user.UserId</td>
+                                    <td>@user.FullName</td>
+                                    <td>@user.Username</td>
+
+                                    <td>
+                                        @switch (user.Role)
+                                        {
+                                            case 1:
+                                                <span class="badge bg-primary">
+                                                    Admin
+                                                </span>
+                                                break;
+
+                                            case 2:
+                                                <span class="badge bg-info text-dark">
+                                                    Doctor
+                                                </span>
+                                                break;
+
+                                            case 3:
+                                                <span class="badge bg-secondary">
+                                                    Receptionist
+                                                </span>
+                                                break;
+
+                                            default:
+                                                <span class="badge bg-dark">
+                                                    Unknown
+                                                </span>
+                                                break;
+                                        }
+                                    </td>
+
+                                    <td>
+                                        @if (user.IsActive)
+                                        {
+                                            <span class="badge bg-success">
+                                                Active
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">
+                                                Inactive
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <td>
+                                        @user.CreatedAt.ToString("dd MMM yyyy")
+                                    </td>
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    }
+
+    <div class="mt-4">
+        <a asp-page="/Admin/Index"
+           class="btn btn-outline-secondary">
+            Back to Dashboard
+        </a>
+    </div>
+
+</div>

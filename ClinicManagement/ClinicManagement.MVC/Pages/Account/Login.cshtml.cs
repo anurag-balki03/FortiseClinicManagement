@@ -1,7 +1,7 @@
 ﻿
-using System.ComponentModel.DataAnnotations;
-using System.Net.Http.Json;
 using System.Security.Claims;
+using ClinicManagement.MVC.Models;
+using ClinicManagement.MVC.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -11,44 +11,42 @@ namespace ClinicManagement.MVC.Pages.Account
 {
     public class LoginModel : PageModel
     {
-        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly AuthApiService _authApiService;
 
-        public LoginModel(IHttpClientFactory httpClientFactory)
+        public LoginModel(AuthApiService authApiService)
         {
-            _httpClientFactory = httpClientFactory;
+            _authApiService = authApiService;
         }
 
         [BindProperty]
-        public LoginInput Input { get; set; } = new();
+        public LoginRequest Input { get; set; } = new();
 
         public string? ErrorMessage { get; set; }
 
-        public class LoginInput
-        {
-            [Required]
-            public string Username { get; set; } = "";
-
-            [Required]
-            [DataType(DataType.Password)]
-            public string Password { get; set; } = "";
-        }
-
-        public class ApiLoginResponse
-        {
-            public string Token { get; set; } = "";
-            public DateTime ExpiresAt { get; set; }
-            public int UserId { get; set; }
-            public string FullName { get; set; } = "";
-            public string Username { get; set; } = "";
-
-            public string Role { get; set; } = "";
-        }
-
-        public IActionResult OnGet()
+        public async Task<IActionResult> OnGetAsync()
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToDashboard();
+                var token = HttpContext.Session
+                    .GetString("AccessToken");
+
+                var sessionUserId = HttpContext.Session
+                    .GetString("UserId");
+
+                var currentUserId = User.FindFirst(
+                    ClaimTypes.NameIdentifier)?.Value;
+
+                if (!string.IsNullOrWhiteSpace(token) &&
+                    sessionUserId == currentUserId)
+                {
+                    return RedirectToDashboard();
+                }
+
+                // Cookie exists but API session is missing
+                HttpContext.Session.Clear();
+
+                await HttpContext.SignOutAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme);
             }
 
             return Page();
@@ -63,41 +61,25 @@ namespace ClinicManagement.MVC.Pages.Account
 
             try
             {
-                var client =
-                    _httpClientFactory.CreateClient("ClinicAPI");
+                // Call authentication API
+                var login = await _authApiService.LoginAsync(Input);
 
-                var request = new
+                if (login == null)
                 {
-                    Username = Input.Username,
-                    Password = Input.Password
-                };
-
-                var response = await client.PostAsJsonAsync(
-                    "api/auth/login",
-                    request
-                );
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    ErrorMessage = response.StatusCode ==
-                        System.Net.HttpStatusCode.Unauthorized
-                        ? "Invalid username or password."
-                        : "Login failed. Please try again.";
-
+                    ErrorMessage = "Invalid username or password.";
                     return Page();
                 }
 
-                var login = await response.Content
-                    .ReadFromJsonAsync<ApiLoginResponse>();
-
-                if (login == null ||
-                    string.IsNullOrWhiteSpace(login.Token) ||
-                    login.ExpiresAt <= DateTime.UtcNow)
+                if (string.IsNullOrWhiteSpace(login.Token) ||
+                    login.ExpiresAt <= DateTimeOffset.UtcNow ||
+                    login.UserId <= 0 ||
+                    string.IsNullOrWhiteSpace(login.Username))
                 {
                     ErrorMessage = "Invalid login response.";
                     return Page();
                 }
 
+                // Validate role
                 string roleName = login.Role switch
                 {
                     "Admin" => "Admin",
@@ -112,7 +94,19 @@ namespace ClinicManagement.MVC.Pages.Account
                     return Page();
                 }
 
-                // Create the MVC authenticated identity
+                // Clear any previous session data
+                HttpContext.Session.Clear();
+
+                // Store JWT on the server
+                HttpContext.Session.SetString(
+                    "AccessToken",
+                    login.Token);
+
+                HttpContext.Session.SetString(
+                    "UserId",
+                    login.UserId.ToString());
+
+                // Create authentication claims
                 var claims = new List<Claim>
                 {
                     new Claim(
@@ -129,46 +123,49 @@ namespace ClinicManagement.MVC.Pages.Account
 
                     new Claim(
                         "FullName",
-                        login.FullName)
+                        login.FullName ?? "")
                 };
 
                 var identity = new ClaimsIdentity(
                     claims,
-                    CookieAuthenticationDefaults.AuthenticationScheme
-                );
+                    CookieAuthenticationDefaults.AuthenticationScheme);
 
                 var principal = new ClaimsPrincipal(identity);
-
-                var expiresAt = new DateTimeOffset(
-                    DateTime.SpecifyKind(
-                        login.ExpiresAt,
-                        DateTimeKind.Utc));
 
                 var properties = new AuthenticationProperties
                 {
                     IsPersistent = false,
-                    ExpiresUtc = expiresAt
+                    ExpiresUtc = login.ExpiresAt,
+                    AllowRefresh = false
                 };
 
+                // Create authentication cookie
                 await HttpContext.SignInAsync(
                     CookieAuthenticationDefaults.AuthenticationScheme,
                     principal,
-                    properties
-                );
+                    properties);
 
+                // Redirect to role-specific dashboard
                 return roleName switch
                 {
-                    "Admin" => RedirectToPage("/Admin/Index"),
-                    "Doctor" => RedirectToPage("/Doctor/Index"),
+                    "Admin" =>
+                        RedirectToPage("/Admin/Index"),
+
+                    "Doctor" =>
+                        RedirectToPage("/Doctor/Index"),
+
                     "Receptionist" =>
                         RedirectToPage("/Receptionist/Index"),
-                    _ => RedirectToPage("/Account/Login")
+
+                    _ =>
+                        RedirectToPage("/Account/AccessDenied")
                 };
             }
             catch (HttpRequestException)
             {
                 ErrorMessage =
-                    "Unable to connect to the API. Please try again.";
+                    "Unable to complete login. Please try again.";
+
                 return Page();
             }
             catch (TaskCanceledException)
@@ -186,13 +183,19 @@ namespace ClinicManagement.MVC.Pages.Account
         private IActionResult RedirectToDashboard()
         {
             if (User.IsInRole("Admin"))
+            {
                 return RedirectToPage("/Admin/Index");
+            }
 
             if (User.IsInRole("Doctor"))
+            {
                 return RedirectToPage("/Doctor/Index");
+            }
 
             if (User.IsInRole("Receptionist"))
+            {
                 return RedirectToPage("/Receptionist/Index");
+            }
 
             return RedirectToPage("/Account/AccessDenied");
         }

@@ -12,6 +12,10 @@ namespace ClinicManagement.MVC.Pages.Account
     {
         public async Task<IActionResult> OnPostAsync()
         {
+            // Remove JWT and other session data
+            HttpContext.Session.Clear();
+
+            // Remove authentication cookie
             await HttpContext.SignOutAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme);
 
