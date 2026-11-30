@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -120,6 +121,7 @@ if (string.IsNullOrWhiteSpace(jwtIssuer) ||
 // 5. JWT Authentication
 // ======================================
 
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -130,10 +132,10 @@ builder.Services
             new TokenValidationParameters
             {
                 ValidateIssuer = true,
-                ValidIssuer = jwtIssuer,
+                ValidIssuer = builder.Configuration["Jwt:Issuer"],
 
                 ValidateAudience = true,
-                ValidAudience = jwtAudience,
+                ValidAudience = builder.Configuration["Jwt:Audience"],
 
                 ValidateLifetime = true,
 
@@ -143,7 +145,65 @@ builder.Services
 
                 ClockSkew = TimeSpan.Zero
             };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userIdClaim = context.Principal?
+                    .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+                var versionClaim = context.Principal?
+                    .FindFirst("SecurityVersion")?.Value;
+
+                if (!int.TryParse(userIdClaim, out var userId) ||
+                    !int.TryParse(versionClaim, out var version))
+                {
+                    context.Fail("Invalid token claims.");
+                    return;
+                }
+
+                var dbContext = context.HttpContext
+                    .RequestServices
+                    .GetRequiredService<ClinicDbContext>();
+
+                var user = await dbContext.Users
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(u =>
+                        u.UserId == userId);
+
+                if (user == null || !user.IsActive)
+                {
+                    context.Fail("Account is inactive.");
+                    return;
+                }
+
+                if (user.SecurityVersion != version)
+                {
+                    context.Fail("Session is no longer valid.");
+                    return;
+                }
+
+                var expectedRole = user.Role switch
+                {
+                    1 => "Admin",
+                    2 => "Doctor",
+                    3 => "Receptionist",
+                    _ => ""
+                };
+
+                var tokenRole = context.Principal?
+                    .FindFirst(ClaimTypes.Role)?.Value;
+
+                if (string.IsNullOrEmpty(expectedRole) ||
+                    expectedRole != tokenRole)
+                {
+                    context.Fail("User role has changed.");
+                }
+            }
+        };
     });
+
 
 // ======================================
 // 6. Role-Based Authorization

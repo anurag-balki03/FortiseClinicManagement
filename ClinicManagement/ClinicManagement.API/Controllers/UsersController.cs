@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace ClinicManagement.Api.Controllers
 {
@@ -190,5 +191,199 @@ namespace ClinicManagement.Api.Controllers
                 response
             );
         }
+
+        // PUT: api/users/1
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> UpdateUser(
+            int id,
+            [FromBody] UpdateUserRequest request)
+        {
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.UserId == id);
+
+            if (user == null)
+            {
+                return NotFound(new
+                {
+                    message = "User not found."
+                });
+            }
+
+            var currentUserId = User.FindFirst(
+                ClaimTypes.NameIdentifier)?.Value;
+
+            // Prevent Admin from changing their own role
+            if (currentUserId == id.ToString() &&
+                user.Role != request.Role)
+            {
+                return BadRequest(new
+                {
+                    message = "You cannot change your own role."
+                });
+            }
+
+            var fullName = request.FullName.Trim();
+            var username = request.Username.Trim();
+
+            if (string.IsNullOrWhiteSpace(fullName) ||
+                string.IsNullOrWhiteSpace(username))
+            {
+                return BadRequest(new
+                {
+                    message = "Full name and username are required."
+                });
+            }
+
+            var usernameExists = await _context.Users
+                .AnyAsync(u =>
+                    u.Username == username &&
+                    u.UserId != id);
+
+            if (usernameExists)
+            {
+                return Conflict(new
+                {
+                    message = "Username already exists."
+                });
+            }
+
+            // Invalidate existing tokens when identity details change
+            if (user.Username != username ||
+                user.Role != request.Role ||
+                user.FullName != fullName)
+            {
+                user.SecurityVersion++;
+            }
+
+            user.FullName = fullName;
+            user.Username = username;
+            user.Role = request.Role;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                if (await _context.Users
+                    .AsNoTracking()
+                    .AnyAsync(u =>
+                        u.Username == username &&
+                        u.UserId != id))
+                {
+                    return Conflict(new
+                    {
+                        message = "Username already exists."
+                    });
+                }
+
+                throw;
+            }
+
+            return Ok(new
+            {
+                message = "User updated successfully."
+            });
+        }
+
+
+        // PATCH: api/users/1/status
+        [HttpPatch("{id:int}/status")]
+        public async Task<IActionResult> UpdateUserStatus(
+            int id,
+            [FromBody] UpdateUserStatusRequest request)
+        {
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.UserId == id);
+
+            if (user == null)
+            {
+                return NotFound(new
+                {
+                    message = "User not found."
+                });
+            }
+
+            if (!request.IsActive.HasValue)
+            {
+                return BadRequest(new
+                {
+                    message = "Account status is required."
+                });
+            }
+
+            var currentUserId = User.FindFirst(
+                ClaimTypes.NameIdentifier)?.Value;
+
+            // Prevent Admin from deactivating their own account
+            if (currentUserId == id.ToString() &&
+                request.IsActive.Value == false)
+            {
+                return BadRequest(new
+                {
+                    message = "You cannot deactivate your own account."
+                });
+            }
+
+            if (user.IsActive != request.IsActive.Value)
+            {
+                user.IsActive = request.IsActive.Value;
+
+                // Invalidate previously issued JWTs
+                user.SecurityVersion++;
+
+                await _context.SaveChangesAsync();
+            }
+
+            return Ok(new
+            {
+                message = user.IsActive
+                    ? "User activated successfully."
+                    : "User deactivated successfully."
+            });
+        }
+
+
+        // PUT: api/users/1/password
+        [HttpPut("{id:int}/password")]
+        public async Task<IActionResult> ResetPassword(
+            int id,
+            [FromBody] ResetPasswordRequest request)
+        {
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.UserId == id);
+
+            if (user == null)
+            {
+                return NotFound(new
+                {
+                    message = "User not found."
+                });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.NewPassword))
+            {
+                return BadRequest(new
+                {
+                    message = "New password is required."
+                });
+            }
+
+            // Hash the new password
+            user.PasswordHash = _passwordHasher.HashPassword(
+                user,
+                request.NewPassword);
+
+            // Invalidate existing JWTs
+            user.SecurityVersion++;
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "Password reset successfully."
+            });
+        }
+
     }
 }

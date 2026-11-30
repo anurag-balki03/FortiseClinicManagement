@@ -18,5 +18,7 @@ namespace ClinicManagement.Api.Entities
         public bool IsActive { get; set; } = true;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public int SecurityVersion { get; set; } = 1;
     }
 }

@@ -124,6 +124,10 @@ namespace ClinicManagement.Api.Controllers
                 new Claim(
                     "FullName",
                     user.FullName
+                ),
+                new Claim(
+                    "SecurityVersion",
+                    user.SecurityVersion.ToString()
                 )
             };
 
