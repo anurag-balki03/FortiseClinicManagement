@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using ClinicManagement.MVC.Models;
 
 namespace ClinicManagement.MVC.Services
@@ -70,7 +71,8 @@ namespace ClinicManagement.MVC.Services
 
             return await response.Content
                 .ReadFromJsonAsync<List<UserResponse>>()
-                ?? new List<UserResponse>();
+                ?? throw new JsonException(
+                    "The API returned an empty users response.");
         }
 
         // GET: api/users/{id}
@@ -102,9 +104,83 @@ namespace ClinicManagement.MVC.Services
                 "api/users",
                 request);
 
+            return await HandleResponseAsync(
+                response,
+                "User created successfully.");
+        }
+
+        // PUT: api/users/{id}
+        public async Task<(bool Success, string Message)>
+            UpdateUserAsync(
+                int id,
+                UpdateUserRequest request)
+        {
+            using var client = CreateAuthenticatedClient();
+
+            using var response = await client.PutAsJsonAsync(
+                $"api/users/{id}",
+                request);
+
+            return await HandleResponseAsync(
+                response,
+                "User updated successfully.");
+        }
+
+        // PATCH: api/users/{id}/status
+        public async Task<(bool Success, string Message)>
+            UpdateUserStatusAsync(
+                int id,
+                bool isActive)
+        {
+            using var client = CreateAuthenticatedClient();
+
+            var request = new UpdateUserStatusRequest
+            {
+                IsActive = isActive
+            };
+
+            using var response = await client.PatchAsJsonAsync(
+                $"api/users/{id}/status",
+                request);
+
+            return await HandleResponseAsync(
+                response,
+                isActive
+                    ? "User activated successfully."
+                    : "User deactivated successfully.");
+        }
+
+        // PUT: api/users/{id}/password
+        public async Task<(bool Success, string Message)>
+            ResetPasswordAsync(
+                int id,
+                ResetPasswordRequest request)
+        {
+            using var client = CreateAuthenticatedClient();
+
+            using var response = await client.PutAsJsonAsync(
+                $"api/users/{id}/password",
+                request);
+
+            return await HandleResponseAsync(
+                response,
+                "Password reset successfully.");
+        }
+
+        // Common API response handler
+        private static async Task<(bool Success, string Message)>
+            HandleResponseAsync(
+                HttpResponseMessage response,
+                string successMessage)
+        {
             if (response.IsSuccessStatusCode)
             {
-                return (true, "User created successfully.");
+                return (true, successMessage);
+            }
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return (false, "User not found.");
             }
 
             if (response.StatusCode == HttpStatusCode.Conflict)
@@ -114,14 +190,49 @@ namespace ClinicManagement.MVC.Services
 
             if (response.StatusCode == HttpStatusCode.BadRequest)
             {
-                return (false,
-                    "Invalid user details. Please check your input.");
+                var message = await ReadErrorMessageAsync(
+                    response);
+
+                return (
+                    false,
+                    message ??
+                    "Invalid user details. Please check your input."
+                );
             }
 
-            // Throw for unauthorized, forbidden or server errors
+            // Throw for 401, 403 and unexpected server errors
             response.EnsureSuccessStatusCode();
 
-            return (false, "Unable to create user.");
+            return (false, "Unable to complete the request.");
+        }
+
+        // Read safe validation messages returned by the API
+        private static async Task<string?> ReadErrorMessageAsync(
+            HttpResponseMessage response)
+        {
+            try
+            {
+                var content =
+                    await response.Content.ReadAsStringAsync();
+
+                using var document = JsonDocument.Parse(content);
+
+                if (document.RootElement.ValueKind ==
+                    JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty(
+                        "message",
+                        out var message) &&
+                    message.ValueKind == JsonValueKind.String)
+                {
+                    return message.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+                // Use the default error message
+            }
+
+            return null;
         }
     }
 }

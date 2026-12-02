@@ -36,20 +36,37 @@
     .table th {
         background-color: #f1f5f9;
         color: #334155;
+        white-space: nowrap;
     }
 
     .table td {
         vertical-align: middle;
     }
+
+    .action-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+        .action-buttons form {
+            margin: 0;
+        }
+
+        .action-buttons .btn {
+            white-space: nowrap;
+        }
 </style>
 
-<div class="container mt-4">
+<div class="container-fluid mt-4">
 
     <div class="d-flex justify-content-between
                 align-items-center mb-4">
 
         <div>
             <h2>Staff Management</h2>
+
             <p class="text-muted">
                 View and manage clinic staff accounts.
             </p>
@@ -64,8 +81,22 @@
 
     @if (!string.IsNullOrEmpty(Model.SuccessMessage))
     {
-        <div class="alert alert-success">
+        <div class="alert alert-success alert-dismissible fade show">
+
             @Model.SuccessMessage
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert">
+            </button>
+
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.StatusErrorMessage))
+    {
+        <div class="alert alert-danger">
+            @Model.StatusErrorMessage
         </div>
     }
 
@@ -79,7 +110,7 @@
     {
         <div class="row g-3">
 
-            <div class="col-md-3 col-6">
+            <div class="col-lg col-md-4 col-6">
                 <div class="stat-card">
                     <div class="stat-label">Total Users</div>
                     <div class="stat-number">
@@ -88,7 +119,7 @@
                 </div>
             </div>
 
-            <div class="col-md-3 col-6">
+            <div class="col-lg col-md-4 col-6">
                 <div class="stat-card">
                     <div class="stat-label">Active Users</div>
                     <div class="stat-number text-success">
@@ -97,7 +128,16 @@
                 </div>
             </div>
 
-            <div class="col-md-3 col-6">
+            <div class="col-lg col-md-4 col-6">
+                <div class="stat-card">
+                    <div class="stat-label">Inactive Users</div>
+                    <div class="stat-number text-danger">
+                        @Model.InactiveUsers
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg col-md-4 col-6">
                 <div class="stat-card">
                     <div class="stat-label">Doctors</div>
                     <div class="stat-number">
@@ -106,7 +146,7 @@
                 </div>
             </div>
 
-            <div class="col-md-3 col-6">
+            <div class="col-lg col-md-4 col-6">
                 <div class="stat-card">
                     <div class="stat-label">Receptionists</div>
                     <div class="stat-number">
@@ -141,6 +181,7 @@
                                 <th>Role</th>
                                 <th>Status</th>
                                 <th>Created Date</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
 
@@ -149,8 +190,20 @@
                             @foreach (var user in Model.Users)
                             {
                                 <tr>
+
                                     <td>@user.UserId</td>
-                                    <td>@user.FullName</td>
+
+                                    <td>
+                                        @user.FullName
+
+                                        @if (user.UserId == Model.CurrentUserId)
+                                        {
+                                            <span class="badge bg-light text-dark">
+                                                You
+                                            </span>
+                                        }
+                                    </td>
+
                                     <td>@user.Username</td>
 
                                     <td>
@@ -200,6 +253,77 @@
                                     <td>
                                         @user.CreatedAt.ToString("dd MMM yyyy")
                                     </td>
+
+                                    <td>
+
+                                        <div class="action-buttons">
+
+                                            <!-- Edit User -->
+                                            <a asp-page="/Admin/Users/Edit"
+                                               asp-route-id="@user.UserId"
+                                               class="btn btn-sm btn-outline-primary">
+                                                Edit
+                                            </a>
+
+                                            <!-- Reset Password -->
+                                            <a asp-page="/Admin/Users/ResetPassword"
+                                               asp-route-id="@user.UserId"
+                                               class="btn btn-sm btn-outline-warning">
+                                                Reset Password
+                                            </a>
+
+                                            @if (user.UserId != Model.CurrentUserId)
+                                            {
+                                                @if (user.IsActive)
+                                                {
+                                                    <!-- Deactivate -->
+                                                    <form method="post"
+                                                          asp-page-handler="UpdateStatus"
+                                                          onsubmit="return confirm('Are you sure you want to deactivate this account?');">
+
+                                                        <input type="hidden"
+                                                               name="id"
+                                                               value="@user.UserId" />
+
+                                                        <input type="hidden"
+                                                               name="isActive"
+                                                               value="false" />
+
+                                                        <button type="submit"
+                                                                class="btn btn-sm btn-outline-danger">
+                                                            Deactivate
+                                                        </button>
+
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <!-- Activate -->
+                                                    <form method="post"
+                                                          asp-page-handler="UpdateStatus"
+                                                          onsubmit="return confirm('Are you sure you want to activate this account?');">
+
+                                                        <input type="hidden"
+                                                               name="id"
+                                                               value="@user.UserId" />
+
+                                                        <input type="hidden"
+                                                               name="isActive"
+                                                               value="true" />
+
+                                                        <button type="submit"
+                                                                class="btn btn-sm btn-outline-success">
+                                                            Activate
+                                                        </button>
+
+                                                    </form>
+                                                }
+                                            }
+
+                                        </div>
+
+                                    </td>
+
                                 </tr>
                             }
 
@@ -214,10 +338,12 @@
     }
 
     <div class="mt-4">
+
         <a asp-page="/Admin/Index"
            class="btn btn-outline-secondary">
             Back to Dashboard
         </a>
+
     </div>
 
 </div>
