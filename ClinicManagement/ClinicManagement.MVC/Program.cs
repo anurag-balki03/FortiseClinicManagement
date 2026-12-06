@@ -145,6 +145,7 @@ builder.Services.AddHttpClient("ClinicAPI", client =>
 // 6. Register services
 builder.Services.AddScoped<AuthApiService>();
 builder.Services.AddScoped<UserApiService>();
+builder.Services.AddScoped<PatientApiService>();
 
 var app = builder.Build();
 

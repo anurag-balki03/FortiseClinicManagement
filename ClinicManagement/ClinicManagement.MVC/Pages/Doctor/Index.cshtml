@@ -3,8 +3,35 @@
 
 <h2>Doctor Dashboard</h2>
 <p>Welcome, @User.FindFirst("FullName")?.Value</p>
-<p>You are logged in as Doctor.</p>
 
 <form method="post" asp-page="/Account/Logout">
-    <button type="submit">Logout</button>
+
+    <button type="submit"
+            class="btn btn-outline-danger">
+        Logout
+    </button>
+
 </form>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+
+        <h5>Patient Management</h5>
+
+        <p class="text-muted">
+            Search and view registered patient information.
+        </p>
+
+        <a asp-page="/Patients/Index"
+           class="btn btn-primary">
+            View Patients
+        </a>
+
+    </div>
+
+    
+</div>
+
+
+
+

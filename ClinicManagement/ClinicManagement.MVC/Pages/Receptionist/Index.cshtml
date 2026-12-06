@@ -3,8 +3,36 @@
 
 <h2>Receptionist Dashboard</h2>
 <p>Welcome, @User.FindFirst("FullName")?.Value</p>
-<p>You are logged in as Receptionist.</p>
+
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+
+        <h5>Patient Management</h5>
+
+        <p class="text-muted">
+            Register new patients and manage existing patient records.
+        </p>
+
+        <a asp-page="/Patients/Index"
+           class="btn btn-primary">
+            View Patients
+        </a>
+
+        <a asp-page="/Patients/Create"
+           class="btn btn-outline-primary">
+            Register Patient
+        </a>
+
+    </div>
+</div>
+
 
 <form method="post" asp-page="/Account/Logout">
-    <button type="submit">Logout</button>
+
+    <button type="submit"
+            class="btn btn-outline-danger">
+        Logout
+    </button>
+
 </form>

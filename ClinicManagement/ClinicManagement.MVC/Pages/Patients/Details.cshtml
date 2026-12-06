@@ -1,0 +1,192 @@
+﻿@page "{id:int}"
+@model ClinicManagement.MVC.Pages.Patients.DetailsModel
+
+@{
+    ViewData["Title"] = "Patient Details";
+
+    bool canEdit = User.IsInRole("Admin") ||
+                   User.IsInRole("Receptionist");
+}
+
+<div class="container mt-4">
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["SuccessMessage"]
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">
+            @Model.ErrorMessage
+        </div>
+    }
+
+    @if (Model.Patient != null)
+    {
+        var patient = Model.Patient;
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+
+            <div>
+                <h2>Patient Details</h2>
+                <p class="text-muted">
+                    Patient Number: @patient.PatientNumber
+                </p>
+            </div>
+
+            <div class="d-flex gap-2">
+
+                @if (canEdit)
+                {
+                    <a asp-page="/Patients/Edit"
+                       asp-route-id="@patient.PatientId"
+                       class="btn btn-primary">
+                        Edit Patient
+                    </a>
+                }
+
+                <a asp-page="/Patients/Index"
+                   class="btn btn-outline-secondary">
+                    Back
+                </a>
+
+            </div>
+
+        </div>
+
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Personal Information</h5>
+            </div>
+
+            <div class="card-body">
+
+                <div class="row g-4">
+
+                    <div class="col-md-6">
+                        <small class="text-muted">Full Name</small>
+                        <h6>@patient.FullName</h6>
+                    </div>
+
+                    <div class="col-md-6">
+                        <small class="text-muted">Patient Number</small>
+                        <h6>@patient.PatientNumber</h6>
+                    </div>
+
+                    <div class="col-md-6">
+                        <small class="text-muted">Gender</small>
+                        <h6>@patient.GenderName</h6>
+                    </div>
+
+                    <div class="col-md-6">
+                        <small class="text-muted">Age</small>
+                        <h6>
+                            @(patient.Age?.ToString() ?? "Not available")
+                            @if (patient.IsAgeEstimated)
+                            {
+                                <small class="text-muted">(Estimated)</small>
+                            }
+                    </h6>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Date of Birth</small>
+                    <h6>
+                        @(patient.DateOfBirth?.ToString("dd MMM yyyy")
+                                                ?? "Not provided")
+                                                              </h6>
+                                                          </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Blood Group</small>
+                    <h6>@(patient.BloodGroup ?? "Not provided")</h6>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header bg-white">
+            <h5 class="mb-0">Contact Information</h5>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-4">
+
+                <div class="col-md-6">
+                    <small class="text-muted">Mobile Number</small>
+                    <h6>@patient.MobileNumber</h6>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">
+                        Alternate Mobile Number
+                    </small>
+                    <h6>
+                        @(patient.AlternateMobileNumber ?? "-")
+                    </h6>
+                </div>
+
+                <div class="col-md-12">
+                    <small class="text-muted">Address</small>
+                    <h6>
+                        @(patient.Address ?? "Not provided")
+                    </h6>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm">
+
+        <div class="card-header bg-white">
+            <h5 class="mb-0">Registration Information</h5>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <small class="text-muted">Registered By</small>
+                    <h6>@patient.CreatedByName</h6>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Registered On</small>
+                    <h6>
+                        @patient.CreatedAt.ToLocalTime()
+                        .ToString("dd MMM yyyy, hh:mm tt")
+                    </h6>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Last Updated</small>
+                    <h6>
+                        @(patient.UpdatedAt.HasValue
+                                                ? patient.UpdatedAt.Value.ToLocalTime()
+                                                .ToString("dd MMM yyyy, hh:mm tt")
+                                                : "Never")
+                    </h6>
+                </div>
+
+                </div>
+
+            </div>
+
+        </div>
+        }
+
+</div>

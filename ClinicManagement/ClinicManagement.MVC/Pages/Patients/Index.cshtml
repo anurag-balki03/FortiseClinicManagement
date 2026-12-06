@@ -1,0 +1,247 @@
+﻿@page
+@model ClinicManagement.MVC.Pages.Patients.IndexModel
+@using System.Security.Claims
+
+@{
+    ViewData["Title"] = "Patient Management";
+
+    bool canEdit = User.IsInRole("Admin") ||
+                   User.IsInRole("Receptionist");
+}
+
+<div class="container-fluid mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h2>Patient Management</h2>
+            <p class="text-muted">
+                View and manage registered patients.
+            </p>
+        </div>
+
+        @if (canEdit)
+        {
+            <a asp-page="/Patients/Create"
+               class="btn btn-primary">
+                + Register Patient
+            </a>
+        }
+
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">
+            @Model.ErrorMessage
+        </div>
+    }
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["SuccessMessage"]
+        </div>
+    }
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <form method="get"
+                  asp-page="/Patients/Index"
+                  class="row g-2">
+
+                <div class="col-md-8">
+                    <input type="text"
+                           name="search"
+                           value="@Model.Search"
+                           class="form-control"
+                           placeholder="Search by name, patient number or mobile number" />
+                </div>
+
+                <div class="col-md-2">
+                    <button type="submit"
+                            class="btn btn-primary w-100">
+                        Search
+                    </button>
+                </div>
+
+                <div class="col-md-2">
+                    <a asp-page="/Patients/Index"
+                       class="btn btn-outline-secondary w-100">
+                        Clear
+                    </a>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+
+        <div class="card-header bg-white">
+            <strong>Registered Patients</strong>
+
+            <span class="text-muted ms-2">
+                (@Model.TotalCount records)
+            </span>
+        </div>
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+
+                <table class="table table-hover mb-0">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Patient Number</th>
+                            <th>Patient Name</th>
+                            <th>Age</th>
+                            <th>Gender</th>
+                            <th>Mobile Number</th>
+                            <th>Blood Group</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @if (Model.Patients.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7"
+                                    class="text-center py-4 text-muted">
+                                    No patients found.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var patient in Model.Patients)
+                            {
+                                <tr>
+
+                                    <td>
+                                        <strong>
+                                            @patient.PatientNumber
+                                        </strong>
+                                    </td>
+
+                                    <td>@patient.FullName</td>
+
+                                    <td>
+                                        @if (patient.Age.HasValue)
+                                        {
+                                            @patient.Age
+                                            <small>years</small>
+
+                                            @if (patient.IsAgeEstimated)
+                                            {
+                                                <small class="text-muted">
+                                                    (Estimated)
+                                                </small>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span>Not available</span>
+                                        }
+                                    </td>
+
+                                    <td>@patient.GenderName</td>
+
+                                    <td>@patient.MobileNumber</td>
+
+                                    <td>
+                                        @(patient.BloodGroup ?? "-")
+                                    </td>
+
+                                    <td>
+                                        <div class="d-flex gap-2">
+
+                                            <a asp-page="/Patients/Details"
+                                               asp-route-id="@patient.PatientId"
+                                               class="btn btn-sm btn-outline-primary">
+                                                View
+                                            </a>
+
+                                            @if (canEdit)
+                                            {
+                                                <a asp-page="/Patients/Edit"
+                                                   asp-route-id="@patient.PatientId"
+                                                   class="btn btn-sm btn-outline-secondary">
+                                                    Edit
+                                                </a>
+                                            }
+
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="card-footer bg-white">
+
+                <nav aria-label="Patient pagination">
+
+                    <ul class="pagination justify-content-center mb-0">
+
+                        <li class="page-item @(Model.CurrentPage <= 1 ? "disabled" : "")">
+
+                            <a class="page-link"
+                               asp-page="/Patients/Index"
+                               asp-route-search="@Model.Search"
+                               asp-route-page="@(Model.CurrentPage - 1)">
+                                Previous
+                            </a>
+
+                        </li>
+
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+
+                                <a class="page-link"
+                                   asp-page="/Patients/Index"
+                                   asp-route-search="@Model.Search"
+                                   asp-route-page="@i">
+                                    @i
+                                </a>
+
+                            </li>
+                        }
+
+                        <li class="page-item @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">
+
+                            <a class="page-link"
+                               asp-page="/Patients/Index"
+                               asp-route-search="@Model.Search"
+                               asp-route-page="@(Model.CurrentPage + 1)">
+                                Next
+                            </a>
+
+                        </li>
+
+                    </ul>
+
+                </nav>
+
+            </div>
+        }
+
+    </div>
+
+</div>
