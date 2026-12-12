@@ -15,13 +15,163 @@ namespace ClinicManagement.Api.Data
         public DbSet<User> Users => Set<User>();
 
         public DbSet<Patient> Patients { get; set; }
+
+        public DbSet<DoctorSchedule> DoctorSchedules { get; set; }
+
+        public DbSet<AppointmentSlot> AppointmentSlots { get; set; }
+
+        public DbSet<Appointment> Appointments { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
+            // =========================================
+            // DOCTOR SCHEDULES
+            // =========================================
+
+            modelBuilder.Entity<DoctorSchedule>(entity =>
+            {
+                entity.ToTable("DoctorSchedules", "dbo");
+
+                entity.HasKey(e => e.ScheduleId);
+
+                entity.Property(e => e.StartTime)
+                    .HasColumnType("time(0)");
+
+                entity.Property(e => e.EndTime)
+                    .HasColumnType("time(0)");
+
+                entity.Property(e => e.IsActive)
+                    .HasDefaultValue(true);
+
+                entity.Property(e => e.CreatedAt)
+                    .HasColumnType("datetime2(0)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()")
+                    .ValueGeneratedOnAdd();
+
+                entity.HasIndex(e => new
+                {
+                    e.DoctorId,
+                    e.DayOfWeek
+                }).IsUnique();
+
+                entity.HasOne(e => e.Doctor)
+                    .WithMany()
+                    .HasForeignKey(e => e.DoctorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // =========================================
+            // APPOINTMENT SLOTS
+            // =========================================
+
+            modelBuilder.Entity<AppointmentSlot>(entity =>
+            {
+                entity.ToTable("AppointmentSlots", "dbo");
+
+                entity.HasKey(e => e.SlotId);
+
+                entity.Property(e => e.SlotDate)
+                    .HasColumnType("date");
+
+                entity.Property(e => e.StartTime)
+                    .HasColumnType("time(0)");
+
+                entity.Property(e => e.EndTime)
+                    .HasColumnType("time(0)");
+
+                entity.Property(e => e.Status)
+                    .HasMaxLength(20)
+                    .HasDefaultValue("Available");
+
+                entity.Property(e => e.CreatedAt)
+                    .HasColumnType("datetime2(0)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()")
+                    .ValueGeneratedOnAdd();
+
+                entity.HasIndex(e => new
+                {
+                    e.DoctorId,
+                    e.SlotDate,
+                    e.StartTime
+                }).IsUnique();
+
+                entity.HasOne(e => e.Doctor)
+                    .WithMany()
+                    .HasForeignKey(e => e.DoctorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // =========================================
+            // APPOINTMENTS
+            // =========================================
+
+            modelBuilder.Entity<Appointment>(entity =>
+            {
+                entity.ToTable("Appointments", "dbo");
+
+                entity.HasKey(e => e.AppointmentId);
+
+                entity.Property(e => e.Status)
+                    .HasMaxLength(20)
+                    .HasDefaultValue("Booked");
+
+                entity.Property(e => e.Reason)
+                    .HasMaxLength(500);
+
+                entity.Property(e => e.CancellationReason)
+                    .HasMaxLength(500);
+
+                entity.Property(e => e.BookedAt)
+                    .HasColumnType("datetime2(0)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()")
+                    .ValueGeneratedOnAdd();
+
+                entity.Property(e => e.CancelledAt)
+                    .HasColumnType("datetime2(0)");
+
+                entity.Property(e => e.CompletedAt)
+                    .HasColumnType("datetime2(0)");
+
+                entity.HasOne(e => e.Slot)
+                    .WithMany(e => e.Appointments)
+                    .HasForeignKey(e => e.SlotId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Patient)
+                    .WithMany()
+                    .HasForeignKey(e => e.PatientId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.BookedByUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.BookedByUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CancelledByUser)
+                    .WithMany()
+                    .HasForeignKey(e => e.CancelledByUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.SlotId)
+                    .IsUnique()
+                    .HasFilter("[Status] <> 'Cancelled'");
+
+                entity.HasIndex(e => new
+                {
+                    e.PatientId,
+                    e.BookedAt
+                });
+            });
+
+            // =========================================
+            // USERS
+            // =========================================
+
             modelBuilder.Entity<User>(entity =>
             {
-                entity.ToTable("Users");
+                entity.ToTable("Users", "dbo");
 
                 entity.HasKey(u => u.UserId);
 
@@ -60,6 +210,9 @@ namespace ClinicManagement.Api.Data
                     .IsUnique();
             });
 
+            // =========================================
+            // PATIENTS
+            // =========================================
 
             modelBuilder.Entity<Patient>(entity =>
             {
@@ -73,13 +226,13 @@ namespace ClinicManagement.Api.Data
                 entity.Property(p => p.PatientNumber)
                     .HasComputedColumnSql(
                         @"'PAT-' +
-              CASE
-                  WHEN PatientId < 1000000
-                  THEN RIGHT(
-                      '000000' +
-                      CONVERT(VARCHAR(10), PatientId), 6)
-                  ELSE CONVERT(VARCHAR(10), PatientId)
-              END",
+                        CASE
+                            WHEN PatientId < 1000000
+                            THEN RIGHT(
+                                '000000' +
+                                CONVERT(VARCHAR(10), PatientId), 6)
+                            ELSE CONVERT(VARCHAR(10), PatientId)
+                        END",
                         stored: true)
                     .IsUnicode(false);
 
@@ -136,7 +289,6 @@ namespace ClinicManagement.Api.Data
                     .HasForeignKey(p => p.UpdatedByUserId)
                     .OnDelete(DeleteBehavior.NoAction);
             });
-
         }
     }
 }
